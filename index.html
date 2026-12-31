@@ -68,14 +68,26 @@ function makeStory(name,occasion,style,details){
  paragraphs.push(replace(pick(bank.end)));
  return paragraphs.join("\n\n");
 }
-form.addEventListener('submit',e=>{
- e.preventDefault();const name=document.querySelector('#name').value.trim();if(!name)return;
+form.addEventListener('submit',async e=>{
+ e.preventDefault();
+ const name=document.querySelector('#name').value.trim();if(!name)return;
  const occasion=document.querySelector('#occasion').value,style=document.querySelector('#style').value,details=document.querySelector('#details').value;
- const title=(occasion==="Just because"?"A Little Story for ":occasion+" Magic for ")+name;
- out.className="";out.replaceChildren();
- const h=document.createElement("h3");h.className="story-title";h.textContent=title;
- const p=document.createElement("p");p.className="story";p.textContent=makeStory(name,occasion,style,details);
- out.append(h,p);actions.hidden=false;document.querySelector('#copy').textContent="Copy story";
+ const submit=form.querySelector('button[type="submit"]');
+ submit.disabled=true;submit.textContent="Writing your story… ✨";
+ out.className="";out.replaceChildren();actions.hidden=true;
+ const loading=document.createElement("p");loading.className="story";loading.textContent="✨ Dreaming up an original story for "+name+"…";out.append(loading);
+ try{
+  const response=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,occasion,style,details})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Story generation is unavailable right now.");
+  out.replaceChildren();
+  const title=document.createElement("h3");title.className="story-title";title.textContent=data.story.split("\\n")[0].slice(0,100)||("A story for "+name);
+  const story=document.createElement("p");story.className="story";story.textContent=data.story;
+  out.append(title,story);actions.hidden=false;document.querySelector('#copy').textContent="Copy story";
+ }catch(error){
+  out.replaceChildren();out.className="empty";
+  const message=document.createElement("p");message.textContent=error.message||"Couldn't create the story. Please try again.";out.append(message);
+ }finally{submit.disabled=false;submit.textContent="Create my story ✨";}
 });
 document.querySelector('#copy').addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText(out.innerText);document.querySelector('#copy').textContent="Copied ✓";setTimeout(()=>document.querySelector('#copy').textContent="Copy story",1600)}
